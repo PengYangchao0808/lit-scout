@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""lit-organizer · Phase 1+3 RENAME — 元数据 → 归一化 → 关键词重命名（一条龙第二步）.
+"""LitScout · Phase 1+3 RENAME — 元数据 → 归一化 → 关键词重命名（一条龙第二步）.
 
 Metadata priority per PDF:
   1. sidecar `<stem>.meta.json` written by download.py (authoritative)

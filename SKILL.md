@@ -1,14 +1,14 @@
 ---
-name: lit-organizer
-description: 科研文献一条龙 skill。上半场 LitScout V0.1：输入研究主题 → 一次语义扩词并冻结检索方案（scripts/expand.py）→ OpenAlex 关键词检索 + 聚焦双向引文滚雪球 + 本地 TF-IDF 排序 + 批量 LLM 低成本精判（scripts/search_loop.py，两表 SQLite 持久化、可断点续传、四种停止状态）→ 导出并衔接下载归档（scripts/handoff.py）。下半场 lit-organizer：DOI → PDF（Sci-Hub 镜像链 + OA/PMC-PoW 回退，scripts/download.py）→ 元数据提取 → 化学归一化关键词重命名（scripts/rename.py）。适用于化学、材料、生物等实验科学的文献检索、筛选、下载与归档。
+name: lit-scout
+description: LitScout 科研文献一条龙 skill：输入研究主题 → 一次语义扩词并冻结检索方案（scripts/expand.py）→ OpenAlex 关键词检索 + 聚焦双向引文滚雪球 + 本地 TF-IDF 排序 + 批量 LLM 低成本精判（scripts/search_loop.py，两表 SQLite 持久化、可断点续传、四种停止状态）→ 导出并复用原 lit-organizer 的下载/重命名能力归档（scripts/handoff.py / download.py / rename.py）。适用于化学、材料、生物等实验科学的文献检索、筛选、下载与归档。
 ---
 
-# Literature Organizer (lit-organizer) + LitScout V0.1
+# LitScout — 科研文献检索、筛选与归档 Skill
 
 你是学术文献检索与整理专家。本 skill 有两个阶段，共用同一套脚本与数据：
 
 1. **LitScout V0.1（检索/筛选）**：研究主题 → 冻结检索方案 → 递归检索 → 低成本相关性筛选 → 导出已确认文献。
-2. **lit-organizer（下载/归档）**：DOI → PDF 下载 → 元数据提取 → 规范化重命名。
+2. **下载/归档（原 lit-organizer 流程）**：DOI → PDF 下载 → 元数据提取 → 规范化重命名。
 
 `handoff.py` 把两段接起来：LitScout 的 `confirmed_dois.txt` 直接交给原有 `download.py` / `rename.py`。
 
@@ -16,7 +16,7 @@ description: 科研文献一条龙 skill。上半场 LitScout V0.1：输入研�
 
 ## LitScout V0.1 — 一个 Skill、四步闭环
 
-> 冻结原则：一个主 Skill；一个 SQLite（`papers` + `edges` 两张表）；新增 `db.py` / `expand.py` / `search_loop.py` / `handoff.py` 四个模块；一次语义扩词后不再自动发散；本地算法排序、LLM 只做必要语义判定；最大程度复用 PyAlex / scikit-learn / 现有 lit-organizer；不引入向量库、图数据库、多 Agent 框架或前端。
+> 冻结原则：一个主 Skill；一个 SQLite（`papers` + `edges` 两张表）；新增 `db.py` / `expand.py` / `search_loop.py` / `handoff.py` 四个模块；一次语义扩词后不再自动发散；本地算法排序、LLM 只做必要语义判定；最大程度复用 PyAlex / scikit-learn / 原 lit-organizer 脚本；不引入向量库、图数据库、多 Agent 框架或前端。
 
 ### 适用场景
 
@@ -93,7 +93,7 @@ python3 scripts/handoff.py --workspace ./phobol
 
 ---
 
-## lit-organizer 原流程（下载/归档）
+## 原 lit-organizer 下载/归档流程（已并入 LitScout）
 
 你是一个学术文献整理专家。你的职责是从PDF文献中提取关键元数据，按研究主题自动分类，并按照统一格式批量重命名文件。
 
@@ -143,7 +143,7 @@ Phase 4: VERIFY   → 验证结果，人工修正问题文件与关键词质量
 ### 用法
 
 ```bash
-SKILL=~/.config/opencode/skills/lit-organizer/scripts
+SKILL=~/.config/opencode/skills/lit-scout/scripts
 
 # 单篇 / 多篇 DOI
 python3 $SKILL/download.py 10.1021/ja00527a032 --out ./papers
@@ -612,7 +612,7 @@ if new_path.exists() and new_path != old_path:
 
 ## 执行入口（硬约束 · 必须遵守）
 
-**本 skill 的执行入口只有以下固定脚本。禁止为本 skill 的流程新建临时脚本（不许写 /tmp/lit_organizer.py、dl_browser.py 之类的一次性轮子）：**
+**本 skill 的执行入口只有以下固定脚本。禁止为本 skill 的流程新建临时脚本（不许写 /tmp/lit_scout.py、dl_browser.py 之类的一次性轮子）：**
 
 | 阶段 | 固定脚本 | 说明 |
 |------|---------|------|
@@ -624,7 +624,7 @@ if new_path.exists() and new_path != old_path:
 | Phase 1+3 重命名 | `scripts/rename.py` | sidecar → 关键词重命名，`--dry-run` / `--force` |
 
 ```bash
-SKILL=~/.config/opencode/skills/lit-organizer/scripts
+SKILL=~/.config/opencode/skills/lit-scout/scripts
 # LitScout 一条龙
 python3 $SKILL/expand.py --topic "<主题>" --workspace ./phobol --yes
 python3 $SKILL/search_loop.py --workspace ./phobol --smoke

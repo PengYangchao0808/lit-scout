@@ -267,7 +267,7 @@ litscout_tokens_est    = ceil(M/B)*I + ceil(C_topM/T)  # LitScout 两段式
 sklearn + 标准库，下载时才用 requests）。
 
 ```bash
-cd lit-organizer
+cd lit-scout
 
 # 主结果：10 个综述（约 54 MB 数据；已缓存在 ~/.synergy_dataset_source）
 python benchmarks/evaluate.py --dataset synergy --reviews 10 \

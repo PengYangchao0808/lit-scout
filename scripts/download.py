@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""lit-organizer · Phase 0 DOWNLOAD — DOI → PDF（一条龙第一步）.
+"""LitScout · Phase 0 DOWNLOAD — DOI → PDF（一条龙第一步）.
 
 Strategy chain per DOI (Sci-Hub first, OA fallback):
   1. Sci-Hub mirrors (verified order .ee/.vg/...) → <iframe id="pdf"> → direct

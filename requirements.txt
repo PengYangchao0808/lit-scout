@@ -1,6 +1,6 @@
 # LitScout V0.1 production dependencies (Python 3.9+)
 #
-# The download/rename phases of lit-organizer stay dependency-light
+# The download/rename phases (originally from lit-organizer) stay dependency-light
 # (download.py is pure stdlib; PyPDF2 is only needed by rename.py).
 pyalex>=0.21,<1.0
 scikit-learn>=1.3

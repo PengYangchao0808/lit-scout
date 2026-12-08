@@ -1,10 +1,12 @@
-# lit-organizer · LitScout V0.1
+# LitScout · 科研文献检索、筛选与归档 Skill
 
 科研文献**检索 → 筛选 → 下载 → 归档**一条龙 skill。
 
 本仓库原先只负责“DOI → PDF → 规范化重命名”。LitScout V0.1 在它之上增量实现了前半场：
 **输入研究主题 → 一次语义扩词并冻结检索方案 → OpenAlex 关键词检索 + 聚焦双向引文滚雪球 →
 本地 TF-IDF 粗排 + 批量 LLM 极低成本精判 → 导出已确认文献并交给原有下载/重命名流程。**
+
+> **项目更名（2026-12）**：本仓库原为 `lit-organizer`，现项目与 GitHub 仓库统一更名为 **LitScout**（仓库 `PengYangchao0808/lit-scout`）。Git 历史、提交与 tag 全部保留，旧仓库 URL 由 GitHub 自动重定向；下载/重命名脚本是原 lit-organizer 流程的延续。
 
 设计原则（V0.1 冻结）：
 
@@ -13,7 +15,7 @@
 - **四个新模块**：`db.py` / `expand.py` / `search_loop.py` / `handoff.py`。
 - **一次语义扩词**，之后不再自动发散查询。
 - **本地算法负责排序，LLM 只做必要的语义判定**（每批 10 篇，输出 `id/keep/review`）。
-- 最大限度复用 **PyAlex**、**scikit-learn** 和现有 lit-organizer 下载/重命名能力。
+- 最大限度复用 **PyAlex**、**scikit-learn** 和原 lit-organizer 的下载/重命名能力（已并入本仓库）。
 - 不引入向量数据库、图数据库、GNN、强化学习、多 Agent 框架或前端。
 
 ---
@@ -69,8 +71,8 @@ CREATE TABLE edges (              -- 有向引文边：src 引用 dst
 ## 安装
 
 ```bash
-git clone https://github.com/PengYangchao0808/lit-organizer.git
-cd lit-organizer
+git clone https://github.com/PengYangchao0808/lit-scout.git
+cd lit-scout
 pip install -r requirements.txt        # pyalex + scikit-learn + PyPDF2
 ```
 
@@ -308,7 +310,7 @@ prompt/模型/批量设置**重新判定（审计不修改生产库状态）：
 ## 目录结构
 
 ```
-lit-organizer/
+lit-scout/
 ├── SKILL.md              # 唯一主 skill 定义（LitScout + 下载/重命名）
 ├── README.md
 ├── requirements.txt
@@ -330,7 +332,7 @@ lit-organizer/
 
 ---
 
-# lit-organizer 原流程（下载与归档）
+# 原 lit-organizer 下载/归档流程（已并入 LitScout）
 
 OpenCode 文献一条龙 skill：**DOI → 下载 → 元数据 → 关键词重命名**，为化学/材料/生物文献库设计。
 
@@ -348,7 +350,7 @@ OpenCode 文献一条龙 skill：**DOI → 下载 → 元数据 → 关键词重
 ## 使用
 
 ```bash
-SKILL=~/.config/opencode/skills/lit-organizer/scripts
+SKILL=~/.config/opencode/skills/lit-scout/scripts
 
 # 一条龙：批量下载 + 规范化重命名
 printf '10.1021/ja00527a032\n10.1039/D3SC00127J\n' > dois.txt

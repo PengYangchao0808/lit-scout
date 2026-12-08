@@ -154,7 +154,7 @@ class LLMClient:
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
-            "User-Agent": "lit-organizer-litscout/0.1",
+            "User-Agent": "litscout/0.1",
         }
         if "opencode.ai" in self.base_url:
             # Go gateway requirement: stable per-conversation session id.
