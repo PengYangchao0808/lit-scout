@@ -1,0 +1,1029 @@
+{
+  "schema": "litscout-benchmark/1",
+  "tool": "LitScout V0.1 · benchmarks/evaluate.py",
+  "generated_at_utc": "2026-12-08T09:47:52Z",
+  "elapsed_sec": 10.39,
+  "mode": "synergy",
+  "protocol": {
+    "evaluation": "offline candidate-pool evaluation（离线候选池评测）",
+    "candidate_pool": "该综述已人工筛选的记录 = labels.csv 与 works_*.zip 的交集；无标签的外部引文节点排除，不当负例",
+    "labels": "专家 include(1)/exclude(0)（labels.csv: label_included）",
+    "query": "综述公开标题（metadata_publication.json 的 title/display_name），禁止用专家 included 标签构造查询",
+    "ranking": "TF-IDF(title+abstract) 余弦相似度，IDF 在候选池内拟合，并列按 OpenAlex ID 升序（结果确定）",
+    "recall_denominator": "该综述全部专家 included 记录数",
+    "screened_at_95": "按排序依次筛读，累计命中 ceil(0.95*P) 条 included 所需条数",
+    "wss_at_95": "0.95 - N_screened@95 / N_total（N_total=候选池已标注记录数）",
+    "not_reached_rule": "池内最大召回 < 0.95 时 status=not_reached，wss_at_95=null",
+    "token_numbers": "estimate（估算），非实测；公式见 token_estimate.token_estimate_model"
+  },
+  "config": {
+    "dataset": "synergy",
+    "llm_top_frac": 0.1,
+    "batch_size": 10,
+    "instr_tokens": 400,
+    "chars_per_token": 4,
+    "tfidf": {
+      "ngram_range": [
+        1,
+        2
+      ],
+      "sublinear_tf": true,
+      "stop_words": "english"
+    },
+    "recall_target": 0.95,
+    "recall_at_fracs": [
+      0.1,
+      0.2,
+      0.5
+    ],
+    "synergy_version": "4.0",
+    "synergy_root": "C:\\Users\\彭扬超\\.synergy_dataset_source"
+  },
+  "dataset": {
+    "name": "SYNERGY+",
+    "version": "4.0",
+    "doi": "10.34894/DDCVCV",
+    "source": "dataverse.nl（dataverse API，文件逐个下载）",
+    "root": "C:\\Users\\彭扬超\\.synergy_dataset_source\\synergy-dataset-plus",
+    "reviews_requested": [
+      "Hanlon_2022",
+      "Brons_2024",
+      "Abgaz_2023",
+      "Eggmann_2023",
+      "Cozim-Melges_2024",
+      "Rinne_2021",
+      "Clarinval_2021",
+      "Appenzeller-Herzog_2019",
+      "Filges_2018",
+      "Hall_2011"
+    ],
+    "stats": {
+      "n_reviews_in_listing": 119,
+      "n_reviews_with_labels_cached": 119,
+      "n_labeled_records": 494338,
+      "n_included_records": 10755,
+      "overall_inclusion_rate": 0.02175636912395972
+    },
+    "stats_note": "stats 为全数据集实测规模（需全部 labels.csv 已缓存），reviews 段为本次实际评测子集"
+  },
+  "reviews": [
+    {
+      "review_key": "Hanlon_2022",
+      "review_title": "Frailty in people with rheumatoid arthritis: a systematic review of observational studies",
+      "query_source": "metadata_publication.json:display_name",
+      "publication_year": 2022,
+      "pool": {
+        "works_in_files": 206,
+        "labeled_records": 206,
+        "labeled_included": 16,
+        "labeled_excluded": 190,
+        "works_unlabeled_excluded": 0,
+        "labeled_without_workfile": 0,
+        "unrankable_no_text": 0,
+        "with_abstract": 79,
+        "abstract_coverage": 0.38349514563106796,
+        "works_chunks": 1
+      },
+      "ranking": {
+        "n_features": 14438,
+        "vectorizer": {
+          "ngram_range": [
+            1,
+            2
+          ],
+          "sublinear_tf": true,
+          "stop_words": "english",
+          "fit_corpus": "candidate_pool"
+        },
+        "score_max": 0.15209128803816865,
+        "score_min": 0.0
+      },
+      "metrics": {
+        "pool_records": 206,
+        "pool_included": 16,
+        "pool_excluded": 190,
+        "rankable_records": 206,
+        "rankable_included": 16,
+        "rankable_excluded": 190,
+        "positive_coverage": 1.0,
+        "recall_at_full_pool": 1.0,
+        "recall_target": 0.95,
+        "recall_at": {
+          "recall_at_10pct": {
+            "screened_frac": 0.1,
+            "screened_k": 21,
+            "recall": 0.4375
+          },
+          "recall_at_20pct": {
+            "screened_frac": 0.2,
+            "screened_k": 42,
+            "recall": 0.75
+          },
+          "recall_at_50pct": {
+            "screened_frac": 0.5,
+            "screened_k": 103,
+            "recall": 1.0
+          }
+        },
+        "screened_at_95": 98,
+        "screened_at_95_frac": 0.47572815533980584,
+        "wss_at_95": 0.4742718446601941,
+        "status": "reached",
+        "not_reached_reason": null,
+        "target_hits_for_95": 16
+      },
+      "token_estimate": {
+        "method": "estimate",
+        "note": "估算值，非实测；按提示词构造推算，真实 token 数取决于分词器",
+        "formula": "full=ceil(N/B)*I+ceil(C_all/T); litscout=ceil(M/B)*I+ceil(C_topM/T); M=ceil(f*N)",
+        "n_pool": 206,
+        "n_llm_screened": 21,
+        "llm_screen_frac": 0.10194174757281553,
+        "batches_full": 21,
+        "batches_litscout": 3,
+        "chars_all": 151298,
+        "chars_top_m": 5357,
+        "full_screen_llm_tokens_est": 46225,
+        "litscout_llm_tokens_est": 2540,
+        "ratio_litscout_over_full_screen": 0.05494862087614927,
+        "recall_ceiling_at_llm_frac": 0.4375,
+        "token_model": {
+          "papers_per_batch": 10,
+          "shared_instruction_tokens": 400,
+          "chars_per_token": 4,
+          "llm_top_frac": 0.1
+        }
+      },
+      "source_path": "C:\\Users\\彭扬超\\.synergy_dataset_source\\synergy-dataset-plus\\Hanlon_2022"
+    },
+    {
+      "review_key": "Brons_2024",
+      "review_title": "Machine Learning Methods to Personalize Persuasive Strategies in mHealth Interventions That Promote Physical Activity: Scoping Review and Categorization Overview",
+      "query_source": "metadata_publication.json:display_name",
+      "publication_year": 2024,
+      "pool": {
+        "works_in_files": 275,
+        "labeled_records": 275,
+        "labeled_included": 39,
+        "labeled_excluded": 236,
+        "works_unlabeled_excluded": 0,
+        "labeled_without_workfile": 0,
+        "unrankable_no_text": 0,
+        "with_abstract": 173,
+        "abstract_coverage": 0.6290909090909091,
+        "works_chunks": 1
+      },
+      "ranking": {
+        "n_features": 31449,
+        "vectorizer": {
+          "ngram_range": [
+            1,
+            2
+          ],
+          "sublinear_tf": true,
+          "stop_words": "english",
+          "fit_corpus": "candidate_pool"
+        },
+        "score_max": 0.14849400736598556,
+        "score_min": 0.0
+      },
+      "metrics": {
+        "pool_records": 275,
+        "pool_included": 39,
+        "pool_excluded": 236,
+        "rankable_records": 275,
+        "rankable_included": 39,
+        "rankable_excluded": 236,
+        "positive_coverage": 1.0,
+        "recall_at_full_pool": 1.0,
+        "recall_target": 0.95,
+        "recall_at": {
+          "recall_at_10pct": {
+            "screened_frac": 0.1,
+            "screened_k": 28,
+            "recall": 0.1794871794871795
+          },
+          "recall_at_20pct": {
+            "screened_frac": 0.2,
+            "screened_k": 55,
+            "recall": 0.41025641025641024
+          },
+          "recall_at_50pct": {
+            "screened_frac": 0.5,
+            "screened_k": 138,
+            "recall": 0.6410256410256411
+          }
+        },
+        "screened_at_95": 268,
+        "screened_at_95_frac": 0.9745454545454545,
+        "wss_at_95": -0.024545454545454537,
+        "status": "reached",
+        "not_reached_reason": null,
+        "target_hits_for_95": 38
+      },
+      "token_estimate": {
+        "method": "estimate",
+        "note": "估算值，非实测；按提示词构造推算，真实 token 数取决于分词器",
+        "formula": "full=ceil(N/B)*I+ceil(C_all/T); litscout=ceil(M/B)*I+ceil(C_topM/T); M=ceil(f*N)",
+        "n_pool": 275,
+        "n_llm_screened": 28,
+        "llm_screen_frac": 0.10181818181818182,
+        "batches_full": 28,
+        "batches_litscout": 3,
+        "chars_all": 365012,
+        "chars_top_m": 40307,
+        "full_screen_llm_tokens_est": 102453,
+        "litscout_llm_tokens_est": 11277,
+        "ratio_litscout_over_full_screen": 0.11006998330941993,
+        "recall_ceiling_at_llm_frac": 0.1794871794871795,
+        "token_model": {
+          "papers_per_batch": 10,
+          "shared_instruction_tokens": 400,
+          "chars_per_token": 4,
+          "llm_top_frac": 0.1
+        }
+      },
+      "source_path": "C:\\Users\\彭扬超\\.synergy_dataset_source\\synergy-dataset-plus\\Brons_2024"
+    },
+    {
+      "review_key": "Abgaz_2023",
+      "review_title": "Decomposition of Monolith Applications Into Microservices Architectures: A Systematic Review",
+      "query_source": "metadata_publication.json:display_name",
+      "publication_year": 2023,
+      "pool": {
+        "works_in_files": 733,
+        "labeled_records": 733,
+        "labeled_included": 33,
+        "labeled_excluded": 700,
+        "works_unlabeled_excluded": 0,
+        "labeled_without_workfile": 0,
+        "unrankable_no_text": 0,
+        "with_abstract": 294,
+        "abstract_coverage": 0.40109140518417463,
+        "works_chunks": 1
+      },
+      "ranking": {
+        "n_features": 32789,
+        "vectorizer": {
+          "ngram_range": [
+            1,
+            2
+          ],
+          "sublinear_tf": true,
+          "stop_words": "english",
+          "fit_corpus": "candidate_pool"
+        },
+        "score_max": 0.21489467436192433,
+        "score_min": 0.0
+      },
+      "metrics": {
+        "pool_records": 733,
+        "pool_included": 33,
+        "pool_excluded": 700,
+        "rankable_records": 733,
+        "rankable_included": 33,
+        "rankable_excluded": 700,
+        "positive_coverage": 1.0,
+        "recall_at_full_pool": 1.0,
+        "recall_target": 0.95,
+        "recall_at": {
+          "recall_at_10pct": {
+            "screened_frac": 0.1,
+            "screened_k": 74,
+            "recall": 0.36363636363636365
+          },
+          "recall_at_20pct": {
+            "screened_frac": 0.2,
+            "screened_k": 147,
+            "recall": 0.5151515151515151
+          },
+          "recall_at_50pct": {
+            "screened_frac": 0.5,
+            "screened_k": 367,
+            "recall": 0.6363636363636364
+          }
+        },
+        "screened_at_95": 609,
+        "screened_at_95_frac": 0.8308321964529332,
+        "wss_at_95": 0.1191678035470668,
+        "status": "reached",
+        "not_reached_reason": null,
+        "target_hits_for_95": 32
+      },
+      "token_estimate": {
+        "method": "estimate",
+        "note": "估算值，非实测；按提示词构造推算，真实 token 数取决于分词器",
+        "formula": "full=ceil(N/B)*I+ceil(C_all/T); litscout=ceil(M/B)*I+ceil(C_topM/T); M=ceil(f*N)",
+        "n_pool": 733,
+        "n_llm_screened": 74,
+        "llm_screen_frac": 0.1009549795361528,
+        "batches_full": 74,
+        "batches_litscout": 8,
+        "chars_all": 412393,
+        "chars_top_m": 37516,
+        "full_screen_llm_tokens_est": 132699,
+        "litscout_llm_tokens_est": 12579,
+        "ratio_litscout_over_full_screen": 0.09479347998100965,
+        "recall_ceiling_at_llm_frac": 0.36363636363636365,
+        "token_model": {
+          "papers_per_batch": 10,
+          "shared_instruction_tokens": 400,
+          "chars_per_token": 4,
+          "llm_top_frac": 0.1
+        }
+      },
+      "source_path": "C:\\Users\\彭扬超\\.synergy_dataset_source\\synergy-dataset-plus\\Abgaz_2023"
+    },
+    {
+      "review_key": "Eggmann_2023",
+      "review_title": "Impact of Irradiation on the Adhesive Performance of Resin-Based Dental Biomaterials: A Systematic Review of Laboratory Studies",
+      "query_source": "metadata_publication.json:display_name",
+      "publication_year": 2023,
+      "pool": {
+        "works_in_files": 828,
+        "labeled_records": 828,
+        "labeled_included": 23,
+        "labeled_excluded": 805,
+        "works_unlabeled_excluded": 0,
+        "labeled_without_workfile": 0,
+        "unrankable_no_text": 0,
+        "with_abstract": 266,
+        "abstract_coverage": 0.321256038647343,
+        "works_chunks": 1
+      },
+      "ranking": {
+        "n_features": 35030,
+        "vectorizer": {
+          "ngram_range": [
+            1,
+            2
+          ],
+          "sublinear_tf": true,
+          "stop_words": "english",
+          "fit_corpus": "candidate_pool"
+        },
+        "score_max": 0.2475676616711206,
+        "score_min": 0.0
+      },
+      "metrics": {
+        "pool_records": 828,
+        "pool_included": 23,
+        "pool_excluded": 805,
+        "rankable_records": 828,
+        "rankable_included": 23,
+        "rankable_excluded": 805,
+        "positive_coverage": 1.0,
+        "recall_at_full_pool": 1.0,
+        "recall_target": 0.95,
+        "recall_at": {
+          "recall_at_10pct": {
+            "screened_frac": 0.1,
+            "screened_k": 83,
+            "recall": 0.043478260869565216
+          },
+          "recall_at_20pct": {
+            "screened_frac": 0.2,
+            "screened_k": 166,
+            "recall": 0.21739130434782608
+          },
+          "recall_at_50pct": {
+            "screened_frac": 0.5,
+            "screened_k": 414,
+            "recall": 0.6521739130434783
+          }
+        },
+        "screened_at_95": 758,
+        "screened_at_95_frac": 0.9154589371980676,
+        "wss_at_95": 0.034541062801932365,
+        "status": "reached",
+        "not_reached_reason": null,
+        "target_hits_for_95": 22
+      },
+      "token_estimate": {
+        "method": "estimate",
+        "note": "估算值，非实测；按提示词构造推算，真实 token 数取决于分词器",
+        "formula": "full=ceil(N/B)*I+ceil(C_all/T); litscout=ceil(M/B)*I+ceil(C_topM/T); M=ceil(f*N)",
+        "n_pool": 828,
+        "n_llm_screened": 83,
+        "llm_screen_frac": 0.10024154589371981,
+        "batches_full": 83,
+        "batches_litscout": 9,
+        "chars_all": 535883,
+        "chars_top_m": 52083,
+        "full_screen_llm_tokens_est": 167171,
+        "litscout_llm_tokens_est": 16621,
+        "ratio_litscout_over_full_screen": 0.0994251395277889,
+        "recall_ceiling_at_llm_frac": 0.043478260869565216,
+        "token_model": {
+          "papers_per_batch": 10,
+          "shared_instruction_tokens": 400,
+          "chars_per_token": 4,
+          "llm_top_frac": 0.1
+        }
+      },
+      "source_path": "C:\\Users\\彭扬超\\.synergy_dataset_source\\synergy-dataset-plus\\Eggmann_2023"
+    },
+    {
+      "review_key": "Cozim-Melges_2024",
+      "review_title": "Farming practices to enhance biodiversity across biomes: a systematic review",
+      "query_source": "metadata_publication.json:display_name",
+      "publication_year": 2024,
+      "pool": {
+        "works_in_files": 1786,
+        "labeled_records": 1786,
+        "labeled_included": 320,
+        "labeled_excluded": 1466,
+        "works_unlabeled_excluded": 0,
+        "labeled_without_workfile": 0,
+        "unrankable_no_text": 2,
+        "with_abstract": 634,
+        "abstract_coverage": 0.35498320268757,
+        "works_chunks": 1
+      },
+      "ranking": {
+        "n_features": 97124,
+        "vectorizer": {
+          "ngram_range": [
+            1,
+            2
+          ],
+          "sublinear_tf": true,
+          "stop_words": "english",
+          "fit_corpus": "candidate_pool"
+        },
+        "score_max": 0.2467338615514757,
+        "score_min": 0.0
+      },
+      "metrics": {
+        "pool_records": 1786,
+        "pool_included": 320,
+        "pool_excluded": 1466,
+        "rankable_records": 1784,
+        "rankable_included": 320,
+        "rankable_excluded": 1464,
+        "positive_coverage": 1.0,
+        "recall_at_full_pool": 1.0,
+        "recall_target": 0.95,
+        "recall_at": {
+          "recall_at_10pct": {
+            "screened_frac": 0.1,
+            "screened_k": 179,
+            "recall": 0.10625
+          },
+          "recall_at_20pct": {
+            "screened_frac": 0.2,
+            "screened_k": 357,
+            "recall": 0.203125
+          },
+          "recall_at_50pct": {
+            "screened_frac": 0.5,
+            "screened_k": 892,
+            "recall": 0.50625
+          }
+        },
+        "screened_at_95": 1702,
+        "screened_at_95_frac": 0.9529675251959686,
+        "wss_at_95": -0.0029675251959686566,
+        "status": "reached",
+        "not_reached_reason": null,
+        "target_hits_for_95": 304
+      },
+      "token_estimate": {
+        "method": "estimate",
+        "note": "估算值，非实测；按提示词构造推算，真实 token 数取决于分词器",
+        "formula": "full=ceil(N/B)*I+ceil(C_all/T); litscout=ceil(M/B)*I+ceil(C_topM/T); M=ceil(f*N)",
+        "n_pool": 1784,
+        "n_llm_screened": 179,
+        "llm_screen_frac": 0.10033632286995516,
+        "batches_full": 179,
+        "batches_litscout": 18,
+        "chars_all": 1322018,
+        "chars_top_m": 173742,
+        "full_screen_llm_tokens_est": 402105,
+        "litscout_llm_tokens_est": 50636,
+        "ratio_litscout_over_full_screen": 0.12592730754404943,
+        "recall_ceiling_at_llm_frac": 0.10625,
+        "token_model": {
+          "papers_per_batch": 10,
+          "shared_instruction_tokens": 400,
+          "chars_per_token": 4,
+          "llm_top_frac": 0.1
+        }
+      },
+      "source_path": "C:\\Users\\彭扬超\\.synergy_dataset_source\\synergy-dataset-plus\\Cozim-Melges_2024"
+    },
+    {
+      "review_key": "Rinne_2021",
+      "review_title": "Delineating the geographic context of physical activities: A systematic search and scoping review of the methodological approaches used in social ecological research over two decades",
+      "query_source": "metadata_publication.json:display_name",
+      "publication_year": 2021,
+      "pool": {
+        "works_in_files": 1765,
+        "labeled_records": 1765,
+        "labeled_included": 407,
+        "labeled_excluded": 1358,
+        "works_unlabeled_excluded": 0,
+        "labeled_without_workfile": 0,
+        "unrankable_no_text": 0,
+        "with_abstract": 820,
+        "abstract_coverage": 0.46458923512747874,
+        "works_chunks": 1
+      },
+      "ranking": {
+        "n_features": 103290,
+        "vectorizer": {
+          "ngram_range": [
+            1,
+            2
+          ],
+          "sublinear_tf": true,
+          "stop_words": "english",
+          "fit_corpus": "candidate_pool"
+        },
+        "score_max": 0.27044961033179066,
+        "score_min": 0.0
+      },
+      "metrics": {
+        "pool_records": 1765,
+        "pool_included": 407,
+        "pool_excluded": 1358,
+        "rankable_records": 1765,
+        "rankable_included": 407,
+        "rankable_excluded": 1358,
+        "positive_coverage": 1.0,
+        "recall_at_full_pool": 1.0,
+        "recall_target": 0.95,
+        "recall_at": {
+          "recall_at_10pct": {
+            "screened_frac": 0.1,
+            "screened_k": 177,
+            "recall": 0.08845208845208845
+          },
+          "recall_at_20pct": {
+            "screened_frac": 0.2,
+            "screened_k": 353,
+            "recall": 0.22358722358722358
+          },
+          "recall_at_50pct": {
+            "screened_frac": 0.5,
+            "screened_k": 883,
+            "recall": 0.538083538083538
+          }
+        },
+        "screened_at_95": 1597,
+        "screened_at_95_frac": 0.9048158640226629,
+        "wss_at_95": 0.04518413597733706,
+        "status": "reached",
+        "not_reached_reason": null,
+        "target_hits_for_95": 387
+      },
+      "token_estimate": {
+        "method": "estimate",
+        "note": "估算值，非实测；按提示词构造推算，真实 token 数取决于分词器",
+        "formula": "full=ceil(N/B)*I+ceil(C_all/T); litscout=ceil(M/B)*I+ceil(C_topM/T); M=ceil(f*N)",
+        "n_pool": 1765,
+        "n_llm_screened": 177,
+        "llm_screen_frac": 0.10028328611898017,
+        "batches_full": 177,
+        "batches_litscout": 18,
+        "chars_all": 1565915,
+        "chars_top_m": 175687,
+        "full_screen_llm_tokens_est": 462279,
+        "litscout_llm_tokens_est": 51122,
+        "ratio_litscout_over_full_screen": 0.11058689665764614,
+        "recall_ceiling_at_llm_frac": 0.08845208845208845,
+        "token_model": {
+          "papers_per_batch": 10,
+          "shared_instruction_tokens": 400,
+          "chars_per_token": 4,
+          "llm_top_frac": 0.1
+        }
+      },
+      "source_path": "C:\\Users\\彭扬超\\.synergy_dataset_source\\synergy-dataset-plus\\Rinne_2021"
+    },
+    {
+      "review_key": "Clarinval_2021",
+      "review_title": "Intra-City Traffic Data Visualization: A Systematic Literature Review",
+      "query_source": "metadata_publication.json:display_name",
+      "publication_year": 2021,
+      "pool": {
+        "works_in_files": 2126,
+        "labeled_records": 2126,
+        "labeled_included": 127,
+        "labeled_excluded": 1999,
+        "works_unlabeled_excluded": 0,
+        "labeled_without_workfile": 0,
+        "unrankable_no_text": 0,
+        "with_abstract": 452,
+        "abstract_coverage": 0.21260583254938853,
+        "works_chunks": 1
+      },
+      "ranking": {
+        "n_features": 70471,
+        "vectorizer": {
+          "ngram_range": [
+            1,
+            2
+          ],
+          "sublinear_tf": true,
+          "stop_words": "english",
+          "fit_corpus": "candidate_pool"
+        },
+        "score_max": 0.37547951407300956,
+        "score_min": 0.0
+      },
+      "metrics": {
+        "pool_records": 2126,
+        "pool_included": 127,
+        "pool_excluded": 1999,
+        "rankable_records": 2126,
+        "rankable_included": 127,
+        "rankable_excluded": 1999,
+        "positive_coverage": 1.0,
+        "recall_at_full_pool": 1.0,
+        "recall_target": 0.95,
+        "recall_at": {
+          "recall_at_10pct": {
+            "screened_frac": 0.1,
+            "screened_k": 213,
+            "recall": 0.3543307086614173
+          },
+          "recall_at_20pct": {
+            "screened_frac": 0.2,
+            "screened_k": 426,
+            "recall": 0.5905511811023622
+          },
+          "recall_at_50pct": {
+            "screened_frac": 0.5,
+            "screened_k": 1063,
+            "recall": 0.8188976377952756
+          }
+        },
+        "screened_at_95": 1887,
+        "screened_at_95_frac": 0.8875823142050799,
+        "wss_at_95": 0.06241768579492002,
+        "status": "reached",
+        "not_reached_reason": null,
+        "target_hits_for_95": 121
+      },
+      "token_estimate": {
+        "method": "estimate",
+        "note": "估算值，非实测；按提示词构造推算，真实 token 数取决于分词器",
+        "formula": "full=ceil(N/B)*I+ceil(C_all/T); litscout=ceil(M/B)*I+ceil(C_topM/T); M=ceil(f*N)",
+        "n_pool": 2126,
+        "n_llm_screened": 213,
+        "llm_screen_frac": 0.10018814675446848,
+        "batches_full": 213,
+        "batches_litscout": 22,
+        "chars_all": 819566,
+        "chars_top_m": 58389,
+        "full_screen_llm_tokens_est": 290092,
+        "litscout_llm_tokens_est": 23398,
+        "ratio_litscout_over_full_screen": 0.08065717082856473,
+        "recall_ceiling_at_llm_frac": 0.3543307086614173,
+        "token_model": {
+          "papers_per_batch": 10,
+          "shared_instruction_tokens": 400,
+          "chars_per_token": 4,
+          "llm_top_frac": 0.1
+        }
+      },
+      "source_path": "C:\\Users\\彭扬超\\.synergy_dataset_source\\synergy-dataset-plus\\Clarinval_2021"
+    },
+    {
+      "review_key": "Appenzeller-Herzog_2019",
+      "review_title": "Comparative effectiveness of common therapies for Wilson disease: A systematic review and meta‐analysis of controlled studies",
+      "query_source": "metadata_publication.json:display_name",
+      "publication_year": 2019,
+      "pool": {
+        "works_in_files": 2896,
+        "labeled_records": 2896,
+        "labeled_included": 26,
+        "labeled_excluded": 2870,
+        "works_unlabeled_excluded": 0,
+        "labeled_without_workfile": 0,
+        "unrankable_no_text": 0,
+        "with_abstract": 615,
+        "abstract_coverage": 0.21236187845303867,
+        "works_chunks": 1
+      },
+      "ranking": {
+        "n_features": 78751,
+        "vectorizer": {
+          "ngram_range": [
+            1,
+            2
+          ],
+          "sublinear_tf": true,
+          "stop_words": "english",
+          "fit_corpus": "candidate_pool"
+        },
+        "score_max": 0.27295624023452403,
+        "score_min": 0.0
+      },
+      "metrics": {
+        "pool_records": 2896,
+        "pool_included": 26,
+        "pool_excluded": 2870,
+        "rankable_records": 2896,
+        "rankable_included": 26,
+        "rankable_excluded": 2870,
+        "positive_coverage": 1.0,
+        "recall_at_full_pool": 1.0,
+        "recall_target": 0.95,
+        "recall_at": {
+          "recall_at_10pct": {
+            "screened_frac": 0.1,
+            "screened_k": 290,
+            "recall": 0.11538461538461539
+          },
+          "recall_at_20pct": {
+            "screened_frac": 0.2,
+            "screened_k": 580,
+            "recall": 0.3076923076923077
+          },
+          "recall_at_50pct": {
+            "screened_frac": 0.5,
+            "screened_k": 1448,
+            "recall": 0.7692307692307693
+          }
+        },
+        "screened_at_95": 1823,
+        "screened_at_95_frac": 0.6294889502762431,
+        "wss_at_95": 0.3205110497237569,
+        "status": "reached",
+        "not_reached_reason": null,
+        "target_hits_for_95": 25
+      },
+      "token_estimate": {
+        "method": "estimate",
+        "note": "估算值，非实测；按提示词构造推算，真实 token 数取决于分词器",
+        "formula": "full=ceil(N/B)*I+ceil(C_all/T); litscout=ceil(M/B)*I+ceil(C_topM/T); M=ceil(f*N)",
+        "n_pool": 2896,
+        "n_llm_screened": 290,
+        "llm_screen_frac": 0.10013812154696132,
+        "batches_full": 290,
+        "batches_litscout": 29,
+        "chars_all": 1111343,
+        "chars_top_m": 91555,
+        "full_screen_llm_tokens_est": 393836,
+        "litscout_llm_tokens_est": 34489,
+        "ratio_litscout_over_full_screen": 0.08757198427771966,
+        "recall_ceiling_at_llm_frac": 0.11538461538461539,
+        "token_model": {
+          "papers_per_batch": 10,
+          "shared_instruction_tokens": 400,
+          "chars_per_token": 4,
+          "llm_top_frac": 0.1
+        }
+      },
+      "source_path": "C:\\Users\\彭扬超\\.synergy_dataset_source\\synergy-dataset-plus\\Appenzeller-Herzog_2019"
+    },
+    {
+      "review_key": "Filges_2018",
+      "review_title": "Small class sizes for improving student achievement in primary and secondary schools: a systematic review",
+      "query_source": "metadata_publication.json:display_name",
+      "publication_year": 2018,
+      "pool": {
+        "works_in_files": 6030,
+        "labeled_records": 6047,
+        "labeled_included": 138,
+        "labeled_excluded": 5909,
+        "works_unlabeled_excluded": 0,
+        "labeled_without_workfile": 17,
+        "unrankable_no_text": 0,
+        "with_abstract": 933,
+        "abstract_coverage": 0.15429138415743343,
+        "works_chunks": 1
+      },
+      "ranking": {
+        "n_features": 120387,
+        "vectorizer": {
+          "ngram_range": [
+            1,
+            2
+          ],
+          "sublinear_tf": true,
+          "stop_words": "english",
+          "fit_corpus": "candidate_pool"
+        },
+        "score_max": 0.24521367354269863,
+        "score_min": 0.0
+      },
+      "metrics": {
+        "pool_records": 6047,
+        "pool_included": 138,
+        "pool_excluded": 5909,
+        "rankable_records": 6030,
+        "rankable_included": 121,
+        "rankable_excluded": 5909,
+        "positive_coverage": 0.8768115942028986,
+        "recall_at_full_pool": 0.8768115942028986,
+        "recall_target": 0.95,
+        "recall_at": {
+          "recall_at_10pct": {
+            "screened_frac": 0.1,
+            "screened_k": 603,
+            "recall": 0.4855072463768116
+          },
+          "recall_at_20pct": {
+            "screened_frac": 0.2,
+            "screened_k": 1206,
+            "recall": 0.6086956521739131
+          },
+          "recall_at_50pct": {
+            "screened_frac": 0.5,
+            "screened_k": 3015,
+            "recall": 0.8043478260869565
+          }
+        },
+        "screened_at_95": null,
+        "screened_at_95_frac": null,
+        "wss_at_95": null,
+        "status": "not_reached",
+        "not_reached_reason": "95% 召回不可达：候选池 138 条 included 中仅 121 条可参与排序（需命中 132 条）；缺失的 included 记录（无 work 元数据 17 条 / 无文本 0 条）使池内最大召回只有 0.8768 < 0.95",
+        "target_hits_for_95": 132
+      },
+      "token_estimate": {
+        "method": "estimate",
+        "note": "估算值，非实测；按提示词构造推算，真实 token 数取决于分词器",
+        "formula": "full=ceil(N/B)*I+ceil(C_all/T); litscout=ceil(M/B)*I+ceil(C_topM/T); M=ceil(f*N)",
+        "n_pool": 6030,
+        "n_llm_screened": 603,
+        "llm_screen_frac": 0.1,
+        "batches_full": 603,
+        "batches_litscout": 61,
+        "chars_all": 1819237,
+        "chars_top_m": 247240,
+        "full_screen_llm_tokens_est": 696010,
+        "litscout_llm_tokens_est": 86210,
+        "ratio_litscout_over_full_screen": 0.12386316288559072,
+        "recall_ceiling_at_llm_frac": 0.4855072463768116,
+        "token_model": {
+          "papers_per_batch": 10,
+          "shared_instruction_tokens": 400,
+          "chars_per_token": 4,
+          "llm_top_frac": 0.1
+        }
+      },
+      "source_path": "C:\\Users\\彭扬超\\.synergy_dataset_source\\synergy-dataset-plus\\Filges_2018"
+    },
+    {
+      "review_key": "Hall_2011",
+      "review_title": "A Systematic Literature Review on Fault Prediction Performance in Software Engineering",
+      "query_source": "metadata_publication.json:display_name",
+      "publication_year": 2011,
+      "pool": {
+        "works_in_files": 8669,
+        "labeled_records": 8669,
+        "labeled_included": 104,
+        "labeled_excluded": 8565,
+        "works_unlabeled_excluded": 0,
+        "labeled_without_workfile": 0,
+        "unrankable_no_text": 0,
+        "with_abstract": 340,
+        "abstract_coverage": 0.039220209943476754,
+        "works_chunks": 1
+      },
+      "ranking": {
+        "n_features": 70661,
+        "vectorizer": {
+          "ngram_range": [
+            1,
+            2
+          ],
+          "sublinear_tf": true,
+          "stop_words": "english",
+          "fit_corpus": "candidate_pool"
+        },
+        "score_max": 0.3404549040545384,
+        "score_min": 0.0
+      },
+      "metrics": {
+        "pool_records": 8669,
+        "pool_included": 104,
+        "pool_excluded": 8565,
+        "rankable_records": 8669,
+        "rankable_included": 104,
+        "rankable_excluded": 8565,
+        "positive_coverage": 1.0,
+        "recall_at_full_pool": 1.0,
+        "recall_target": 0.95,
+        "recall_at": {
+          "recall_at_10pct": {
+            "screened_frac": 0.1,
+            "screened_k": 867,
+            "recall": 0.6538461538461539
+          },
+          "recall_at_20pct": {
+            "screened_frac": 0.2,
+            "screened_k": 1734,
+            "recall": 0.7596153846153846
+          },
+          "recall_at_50pct": {
+            "screened_frac": 0.5,
+            "screened_k": 4335,
+            "recall": 0.8653846153846154
+          }
+        },
+        "screened_at_95": 7663,
+        "screened_at_95_frac": 0.8839543199907717,
+        "wss_at_95": 0.06604568000922828,
+        "status": "reached",
+        "not_reached_reason": null,
+        "target_hits_for_95": 99
+      },
+      "token_estimate": {
+        "method": "estimate",
+        "note": "估算值，非实测；按提示词构造推算，真实 token 数取决于分词器",
+        "formula": "full=ceil(N/B)*I+ceil(C_all/T); litscout=ceil(M/B)*I+ceil(C_topM/T); M=ceil(f*N)",
+        "n_pool": 8669,
+        "n_llm_screened": 867,
+        "llm_screen_frac": 0.10001153535586572,
+        "batches_full": 867,
+        "batches_litscout": 87,
+        "chars_all": 1019241,
+        "chars_top_m": 103237,
+        "full_screen_llm_tokens_est": 601611,
+        "litscout_llm_tokens_est": 60610,
+        "ratio_litscout_over_full_screen": 0.1007461632184252,
+        "recall_ceiling_at_llm_frac": 0.6538461538461539,
+        "token_model": {
+          "papers_per_batch": 10,
+          "shared_instruction_tokens": 400,
+          "chars_per_token": 4,
+          "llm_top_frac": 0.1
+        }
+      },
+      "source_path": "C:\\Users\\彭扬超\\.synergy_dataset_source\\synergy-dataset-plus\\Hall_2011"
+    }
+  ],
+  "summary": {
+    "n_reviews_requested": 10,
+    "n_reviews_evaluated": 10,
+    "n_reviews_skipped": 0,
+    "n_reached_95_recall": 9,
+    "n_not_reached_95_recall": 1,
+    "not_reached": [
+      {
+        "review_key": "Filges_2018",
+        "reason": "95% 召回不可达：候选池 138 条 included 中仅 121 条可参与排序（需命中 132 条）；缺失的 included 记录（无 work 元数据 17 条 / 无文本 0 条）使池内最大召回只有 0.8768 < 0.95"
+      }
+    ],
+    "skipped": [],
+    "pool_records_total": 25331,
+    "pool_included_total": 1233,
+    "rankable_records_total": 25312,
+    "works_unlabeled_excluded_total": 0,
+    "labeled_without_workfile_total": 17,
+    "unrankable_no_text_total": 2,
+    "macro": {
+      "recall_at_10pct": 0.2827872616714195,
+      "recall_at_20pct": 0.45860659789269426,
+      "recall_at_50pct": 0.7231757577013911,
+      "screened_frac_at_95": 0.8283748574696652,
+      "wss_at_95": 0.12162514253033471,
+      "positive_coverage": 0.9876811594202899,
+      "abstract_coverage": 0.31729852414718807
+    },
+    "micro": {
+      "recall_at_10pct": 0.22708840227088403,
+      "recall_at_20pct": 0.36658556366585565,
+      "recall_at_50pct": 0.635036496350365
+    },
+    "token_estimate": {
+      "method": "estimate",
+      "note": "估算值，非实测（公式见 token_estimate_model 与 README）",
+      "sum_pool_records": 25312,
+      "sum_llm_screened_records": 2535,
+      "llm_screen_frac_overall": 0.10015012642225031,
+      "sum_full_screen_llm_tokens_est": 3294481,
+      "sum_litscout_llm_tokens_est": 349482,
+      "ratio_litscout_over_full_screen": 0.10608104888144748,
+      "token_saving_pct_est": 89.39189511185526,
+      "token_model": {
+        "papers_per_batch": 10,
+        "shared_instruction_tokens": 400,
+        "chars_per_token": 4,
+        "llm_top_frac": 0.1
+      }
+    },
+    "recall_at_llm_frac_ceiling_macro": 0.2827872616714195
+  },
+  "limitations": [
+    "离线候选池 ≠ 开放文献空间：每个综述的候选池 = 该综述已人工筛选的记录（labels.csv ∩ works_*.zip）；真实 LitScout 在 OpenAlex 开放检索空间工作，候选池的召回/规模与真实检索到的集合不同。",
+    "引文子图只含已标注候选：works_*.zip 中无专家标签的外部引文节点已被排除（works_unlabeled_excluded），既不当正例也不当负例；因此本评测衡量的是“给定候选池内用 TF-IDF 排序的效率”，不含候选池本身的召回率。",
+    "主题查询仅为综述公开标题（metadata_publication.json 的 title/display_name）；未使用摘要、检索式或关键词，也未使用任何 included 标签构造查询（防标签泄漏）。真实 LitScout 的查询可包含用户问题/摘要，可能更强。",
+    "TF-IDF 的 IDF 在候选池内拟合（离线评测协议），与在线 LitScout 在“本次检索候选集”上拟合等价，但池规模会影响 IDF 权重。",
+    "摘要覆盖率有限：SYNERGY+ 中大量记录只有标题没有摘要（见逐综述 pool.abstract_coverage），这些记录用标题参与排序；真实筛选通常有题录+摘要。",
+    "95% 召回在池内不可达时（included 记录缺 work 元数据/无文本）标记 not_reached，不计算 WSS@95，也不做替代性“强行计算”。",
+    "Token 数字为估算（按给定批量提示词构造推算），非实测；未计入分词器差异、输出 token 与重试开销。",
+    "SYNERGY+ v4.0 的 119 个综述中不含化学/催化领域综述（本评测子集为 CS/医学/口腔材料/环境/教育/ML健康/地理健康），与 LitScout 的化学用例存在领域差异。"
+  ],
+  "environment": {
+    "python": "3.11.9",
+    "platform": "Windows-10-10.0.26200-SP0",
+    "sklearn": "1.7.2",
+    "numpy": "2.3.3"
+  }
+}

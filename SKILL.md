@@ -1,9 +1,99 @@
 ---
 name: lit-organizer
-description: 文献一条龙工具：从 DOI 下载 PDF（Sci-Hub 镜像链 + OA/PMC-PoW 回退，脚本 scripts/download.py），提取元数据（年份、通讯作者、期刊、标题），按研究主题自动分类，并按"年份_作者_期刊_标题关键词（3-6实词）"格式批量重命名文件（scripts/rename.py），内置化学字符归一化（下标数字、希腊字母）。适用于化学、生物、材料等实验科学领域的文献整理。
+description: 科研文献一条龙 skill。上半场 LitScout V0.1：输入研究主题 → 一次语义扩词并冻结检索方案（scripts/expand.py）→ OpenAlex 关键词检索 + 聚焦双向引文滚雪球 + 本地 TF-IDF 排序 + 批量 LLM 低成本精判（scripts/search_loop.py，两表 SQLite 持久化、可断点续传、四种停止状态）→ 导出并衔接下载归档（scripts/handoff.py）。下半场 lit-organizer：DOI → PDF（Sci-Hub 镜像链 + OA/PMC-PoW 回退，scripts/download.py）→ 元数据提取 → 化学归一化关键词重命名（scripts/rename.py）。适用于化学、材料、生物等实验科学的文献检索、筛选、下载与归档。
 ---
 
-# Literature Organizer (lit-organizer)
+# Literature Organizer (lit-organizer) + LitScout V0.1
+
+你是学术文献检索与整理专家。本 skill 有两个阶段，共用同一套脚本与数据：
+
+1. **LitScout V0.1（检索/筛选）**：研究主题 → 冻结检索方案 → 递归检索 → 低成本相关性筛选 → 导出已确认文献。
+2. **lit-organizer（下载/归档）**：DOI → PDF 下载 → 元数据提取 → 规范化重命名。
+
+`handoff.py` 把两段接起来：LitScout 的 `confirmed_dois.txt` 直接交给原有 `download.py` / `rename.py`。
+
+---
+
+## LitScout V0.1 — 一个 Skill、四步闭环
+
+> 冻结原则：一个主 Skill；一个 SQLite（`papers` + `edges` 两张表）；新增 `db.py` / `expand.py` / `search_loop.py` / `handoff.py` 四个模块；一次语义扩词后不再自动发散；本地算法排序、LLM 只做必要语义判定；最大程度复用 PyAlex / scikit-learn / 现有 lit-organizer；不引入向量库、图数据库、多 Agent 框架或前端。
+
+### 适用场景
+
+- “把 1,3-偶极环加成方向的文献找全并下载归档”
+- “输入研究主题，自动检索、筛选、下载文献”
+- “从几篇核心综述出发，滚雪球补齐这个领域的文献”
+- 需要可复现、可断点续传、Token 成本可控的文献采集任务
+
+### 三条命令
+
+```bash
+# 1) 单次语义扩词（一次 LLM 调用），生成 topic.json；--yes 表示确认并冻结
+python3 scripts/expand.py --topic "1,3-dipolar cycloaddition reactions" \
+    --workspace ./phobol --yes
+
+# 2) 检索 + 引文滚雪球 + 排序 + 批量精判（可反复运行，自动续跑）
+python3 scripts/search_loop.py --workspace ./phobol --smoke        # Top-100/查询 冒烟
+python3 scripts/search_loop.py --workspace ./phobol --per-query 400 # 正式分页检索
+
+# 3) 导出 confirmed_dois.txt / summary.csv / deferred.csv / missing_pdf.csv，
+#    并复用 download.py + rename.py 下载归档、核验 PDF 身份
+python3 scripts/handoff.py --workspace ./phobol
+```
+
+### 四步闭环（确定性代码控制，非 Agent 自主循环）
+
+| 步骤 | 脚本 | 做什么 | 关键约束 |
+|------|------|--------|----------|
+| Step 1 扩词 | `expand.py` | 一次 LLM 生成纳入/排除标准 + 5–8 个精准检索词簇 + 可选种子 DOI，写入 `topic.json` | 用户确认后冻结；后续循环**不再扩词** |
+| Step 2 检索 | `search_loop.py` | 按冻结查询检索（Top-100 冒烟 / 正式分页）；`topic.json` 的 `seed_dois` 在 Wave 0 解析入库；仅对 CONFIRMED 文献做向后（参考文献）+ 向前（被引）引文扩展，默认最大深度 2 | 按 OpenAlex ID + 规范化 DOI 去重；分页游标可断点续传 |
+| Step 3 筛选 | `search_loop.py` | TF-IDF 余弦（0.7）+ 引文连接（0.2）+ 标题命中（0.1）排序；每 10 篇一批调 LLM，输出 `id/keep/review` | 低分候选记 `DEFERRED` 不删除；缺摘要/引文相连必进 LLM；无效输出最多重试 1 次 |
+| Step 4 收口 | `search_loop.py` | 每轮完成后检查停止条件 | 仅 `SATURATED` / `DEPTH_LIMIT` / `BUDGET_LIMIT` / `BLOCKED` 四种状态 |
+
+**停止规则**：单轮新增相关文献 `< 5` 且新增比例 `< 3%` → `SATURATED`（两条件同时满足）；达到最大引文深度 → `DEPTH_LIMIT`；API 费用 / LLM Token / 候选池上限耗尽 → `BUDGET_LIMIT`；数据源失败或任务无法继续 → `BLOCKED`。API 失败或分页未完成**不得**被误判为饱和；本工具不宣称开放文献空间的绝对完备性。
+
+### 数据库与运行文件
+
+| 文件 | 职责 |
+|------|------|
+| `topic.json` | 冻结的研究主题、纳入/排除标准、查询词簇、最大深度、`approved` |
+| `lit_graph.sqlite` | 两张表：`papers`（OpenAlex ID 主键、DOI 唯一、status/score/depth/expanded）与 `edges`（有向引文边 `src → dst` 表示 src 引用 dst） |
+| `run.json` | 当前波次、API/LLM 预算用量、分页游标、已完成查询、停止原因、逐轮统计 |
+| `events.jsonl` | 追加式审计日志：每次 API 调用、每次 LLM 调用（含重试）、每个筛选批次、每轮统计、停止决定 |
+
+状态取值：`PENDING`（待判）/ `DEFERRED`（低分或无法判定，保留复核机会）/ `CONFIRMED`（确认相关）/ `REJECTED`（确认无关）。`DEFERRED` 永不静默删除。
+
+### LLM 与数据源配置（环境变量）
+
+| 变量 | 作用 | 默认 |
+|------|------|------|
+| `LITSCOUT_LLM_API_KEY` | LLM API key（也接受 `OPENCODE_GO_API_KEY` / `OPENCODE_API_KEY` / `DEEPSEEK_API_KEY` / `OPENAI_API_KEY`，最后回退到本机 DSH 凭据库） | — |
+| `LITSCOUT_LLM_BASE_URL` | OpenAI 兼容 `/chat/completions` 基地址 | `https://opencode.ai/zen/go/v1` |
+| `LITSCOUT_LLM_MODEL` | 模型 id | `deepseek-v4.1-flash` |
+| `LITSCOUT_LLM_THINKING` | `default` / `disabled` / `low`（成本/精度权衡） | `default` |
+| `OPENALEX_API_KEY` / `LITSCOUT_OPENALEX_EMAIL` | OpenAlex 官方 key / 联系邮箱（强烈建议配置：免费额度按 IP 共享且很低） | — |
+
+### 成本控制
+
+- 本地排序把进入 LLM 的候选压到 `--llm-fraction`（默认 15%）+ 缺摘要/引文相连的必审项，单轮上限 `--max-llm-papers`。
+- `--max-api-cost`（默认 0.05 USD）、`--max-llm-tokens`（默认 200000）、`--max-candidates`（默认 3000）任一耗尽即 `BUDGET_LIMIT` 并保存现场。
+- 所有 Token/费用均来自真实 API 返回的 usage / `X-RateLimit-Cost-USD` 头，不使用估算值冒充实测。
+- **比例必须用公开数据校准，不能假设高召回**：SYNERGY+ 离线实测（10 综述 / 25,331 候选池）
+  显示本地 TF-IDF 排序的池内 Recall@10%=28.3%、Recall@20%=45.9%，达到 95% 池内召回平均需筛读
+  82.8% 候选池（WSS@95 宏平均 0.12，未达建议目标 0.70）。真实 smoke run 的 DEFERRED 抽样审计
+  （n=60，同 prompt/模型）估计默认 12% 漏斗的候选池召回仅约 13%。因此 `--llm-fraction 0.15` 是
+  成本优先的默认值，**不保证 95% 召回**；需要高召回时应显著调大该比例并用 `deferred.csv` 人工复核。
+
+### 复用与修复
+
+- `handoff.py` 不重写下载框架：直接调用现有 `download.py`（Sci-Hub 镜像链 + OA 回退）与 `rename.py`（化学归一化关键词重命名）。
+- 修复“重命名后 DOI 重复下载”：先从 `papers/` 递归扫描 `*.meta.json` 的 DOI + 文件名 DOI 模式建立已有文献索引，再决定下载清单。
+- PDF 身份核验（DOI 命中 / 标题 token 重叠）、下载失败清单写入 `handoff_report.json` 与 `missing_pdf.csv`
+  （`missing_pdf.csv` 只收下载失败/身份不匹配；SI 提及状态只写 `handoff_report.json`）；部分失败不阻断成功文件归档。
+
+---
+
+## lit-organizer 原流程（下载/归档）
 
 你是一个学术文献整理专家。你的职责是从PDF文献中提取关键元数据，按研究主题自动分类，并按照统一格式批量重命名文件。
 
@@ -21,13 +111,15 @@ description: 文献一条龙工具：从 DOI 下载 PDF（Sci-Hub 镜像链 + OA
 
 ## 前置依赖
 
-- Python 3.8+
-- PyPDF2 (`pip install PyPDF2`) — 重命名阶段用
-- 下载阶段**纯标准库**，无额外依赖
+- Python 3.9+
+- **LitScout 检索/筛选**：`pip install pyalex scikit-learn`（见 `requirements.txt`）
+- **重命名**：PyPDF2 (`pip install PyPDF2`)
+- **下载**：纯标准库，无额外依赖
+- **LLM**：OpenAI 兼容 `/chat/completions` 端点（默认复用 OpenCode Go；可用 `LITSCOUT_LLM_*` 覆盖）
 
 验证：
 ```bash
-python3 -c "import PyPDF2; print('OK')"
+python3 -c "import pyalex, sklearn, PyPDF2; print('OK')"
 ```
 
 ## 工作流程概览
@@ -520,15 +612,24 @@ if new_path.exists() and new_path != old_path:
 
 ## 执行入口（硬约束 · 必须遵守）
 
-**本 skill 的执行入口只有以下两个固定脚本。禁止为本 skill 的流程新建临时脚本（不许写 /tmp/lit_organizer.py、dl_browser.py 之类的一次性轮子）：**
+**本 skill 的执行入口只有以下固定脚本。禁止为本 skill 的流程新建临时脚本（不许写 /tmp/lit_organizer.py、dl_browser.py 之类的一次性轮子）：**
 
 | 阶段 | 固定脚本 | 说明 |
 |------|---------|------|
+| LitScout Step 1 扩词 | `scripts/expand.py` | 一次 LLM → `topic.json`（纳入/排除 + 5–8 词簇），`--yes` 冻结 |
+| LitScout Step 2-4 检索/筛选/停止 | `scripts/search_loop.py` | PyAlex 检索 + 双向引文 + TF-IDF 排序 + 批量 LLM 精判 + 四态停止 + 断点续传 |
+| LitScout Step 5 归档衔接 | `scripts/handoff.py` | 导出清单 + 调 download/rename + PDF 身份核验 + SI 状态 |
+| 数据库层 | `scripts/db.py` | 唯一 SQLite 层（papers + edges 两表） |
 | Phase 0 下载 | `scripts/download.py` | DOI → PDF + 元数据 sidecar，Sci-Hub 链 + OA 回退 |
 | Phase 1+3 重命名 | `scripts/rename.py` | sidecar → 关键词重命名，`--dry-run` / `--force` |
 
 ```bash
 SKILL=~/.config/opencode/skills/lit-organizer/scripts
+# LitScout 一条龙
+python3 $SKILL/expand.py --topic "<主题>" --workspace ./phobol --yes
+python3 $SKILL/search_loop.py --workspace ./phobol --smoke
+python3 $SKILL/handoff.py --workspace ./phobol
+# 或仅有 DOI 时
 python3 $SKILL/download.py --file dois.txt --out ./papers && \
 python3 $SKILL/rename.py --dir ./papers
 ```

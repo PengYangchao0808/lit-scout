@@ -1,2 +1,12 @@
 __pycache__/
 *.pyc
+.pytest_cache/
+.venv/
+
+# LitScout workspace state (topic/run/db/event logs are per-project data)
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+run.json
+events.jsonl
+topic.json
