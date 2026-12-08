@@ -1,8 +1,28 @@
-# LitScout V0.2 — DSH-native 文献确定性工具箱
+# LitScout V0.3 — LLM 主导的文献发现 Skill
 
 科研文献**检索 → 语义精判 → 引文扩展 → 全文/SI 归档 → 渐进深读 → Paper Card → 读后补检 → 导出**一条龙 Skill。
 
-V0.2 的最高原则：
+## V0.3（2026-12-08）：把检索决策权交还 LLM
+
+V0.2 的病根是 SKILL.md 把 LLM 绑死在 13 个 Python 子命令的流水线上。V0.3 只做三件事：
+
+1. **重写 `SKILL.md`**：原生 `web_search` / `web_fetch` 升为 P0 主检索手段；OpenAlex `search`、
+   `expand.py`、`batch-screen` 降级为辅助（DOI 核验/引文扩散/补漏，禁止当唯一检索源）。
+   主循环改为“搜 → 读 → 反思 → 再搜”，每轮从读到的综述/页面提炼新线索（命名反应、历史别名、
+   关键课题组、经典引文、数据密集原始文献），**至少 3 轮动态递归**，禁止一次性写死 query。
+2. **复用已有全文 Skill**：新增 `scripts/fulltext_bridge.py` 与 CLI
+   `add-leads` / `acq-queue` / `acq-bridge` / `fulltext-fetch`；全文获取直接调用本仓库沿用自
+   lit-organizer 的 `scripts/download.py`（Sci-Hub 镜像链 + OA/PMC-PoW），只做最薄的回流桥接
+   （`ingest_pdf` + E1→E2 + ChemEx manifest 不变）。
+3. **状态解耦**：`label`/`evidence_level` 管相关性，`papers.acq_status`（PENDING/ACQUIRED/FAILED）
+   只管全文；一篇高价值文献下不到 PDF 仍留在库里追引文，只把 DOI 放进待获取队列。
+
+硬约束不变：两表、事件追加、quote 逐字、E1≠E2、不删除候选、不重跑 V0.1 原始搜索。
+
+**运行模式实测（2026-12-08）**：`dsh --profile headless` 只挂载 `web_fetch`、没有 `web_search`，
+因此检索循环必须在交互式顶层 Agent（Web GUI/TUI）运行；headless 只适合不依赖搜索的批处理。
+
+### V0.2 的最高原则（仍然有效）
 
 > **DSH 管科研语义与决策，Python CLI 管批量执行、状态机与数据校验。**
 

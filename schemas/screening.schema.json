@@ -40,7 +40,8 @@
       "properties": {
         "paper_id": {
           "type": "string",
-          "pattern": "^W[0-9]+$"
+          "pattern": "^(?:W[0-9]+|DOI:.+|LEAD-[0-9a-f]+)$",
+          "description": "OpenAlex work id (W...), or a V0.3 web-lead id (DOI:<doi> / LEAD-<hash>)."
         },
         "label": {
           "enum": ["DIRECT", "REVIEW", "SUPPORTING", "EXCLUDE", "UNCERTAIN"],

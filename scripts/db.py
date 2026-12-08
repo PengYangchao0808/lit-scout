@@ -22,6 +22,7 @@ fetch/read/digest modules and tests can use it without PyAlex / sklearn.
 
 from __future__ import annotations
 
+import hashlib
 import re
 import sqlite3
 from pathlib import Path
@@ -51,6 +52,20 @@ V02_COLUMNS = (
     ("flags", "TEXT"),
 )
 
+# Columns added in V0.3: discovery provenance + full-text acquisition state.
+# Acquisition is deliberately decoupled from screening: a DIRECT/REVIEW paper
+# whose PDF cannot be downloaded keeps its label and stays useful for citation
+# chasing; only ``acq_status`` changes.
+V03_COLUMNS = (
+    ("source", "TEXT"),        # discovery provenance: openalex / dsh_web / ...
+    ("source_url", "TEXT"),    # page or API URL the lead came from
+    ("acq_status", "TEXT"),    # NULL = never requested; PENDING/ACQUIRED/FAILED
+    ("acq_detail", "TEXT"),
+    ("acq_at", "TEXT"),
+)
+
+ACQ_STATUSES = ("PENDING", "ACQUIRED", "FAILED")
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS papers (
     id TEXT PRIMARY KEY,
@@ -76,7 +91,12 @@ CREATE TABLE IF NOT EXISTS papers (
     priority REAL,
     co_citation INTEGER DEFAULT 0,
     title_only INTEGER DEFAULT 0,
-    flags TEXT
+    flags TEXT,
+    source TEXT,
+    source_url TEXT,
+    acq_status TEXT,
+    acq_detail TEXT,
+    acq_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS edges (
@@ -87,6 +107,7 @@ CREATE TABLE IF NOT EXISTS edges (
 
 CREATE INDEX IF NOT EXISTS idx_papers_status ON papers(status);
 CREATE INDEX IF NOT EXISTS idx_papers_label ON papers(label);
+CREATE INDEX IF NOT EXISTS idx_papers_acq ON papers(acq_status);
 CREATE INDEX IF NOT EXISTS idx_edges_dst ON edges(dst);
 """
 
@@ -98,7 +119,7 @@ def _migrate(conn):
     if "papers" not in tables:
         return
     existing = {row[1] for row in conn.execute("PRAGMA table_info(papers)")}
-    for column, ddl in V02_COLUMNS:
+    for column, ddl in V02_COLUMNS + V03_COLUMNS:
         if column not in existing:
             conn.execute(f"ALTER TABLE papers ADD COLUMN {column} {ddl}")
     conn.commit()
@@ -134,6 +155,20 @@ def normalize_id(work_id):
         return None
     m = _ID_RE.match(str(work_id).strip())
     return "W" + m.group(1)[1:] if m else None
+
+
+def resolve_paper_id(value):
+    """Accept both OpenAlex ids and V0.3 synthetic lead ids.
+
+    Web leads are stored as ``DOI:10.…`` or ``LEAD-…``; screening/digest code
+    must be able to address them exactly like ``W…`` rows.
+    """
+    if value is None:
+        return None
+    raw = str(value).strip()
+    if not raw:
+        return None
+    return normalize_id(raw) or raw
 
 
 # --------------------------------------------------------------------------
@@ -244,10 +279,100 @@ def upsert_paper(conn, paper, *, depth=None):
     return "inserted"
 
 
+def _fill_provenance(conn, pid, source=None, source_url=None):
+    if not source and not source_url:
+        return
+    conn.execute(
+        """UPDATE papers SET source = COALESCE(source, ?),
+               source_url = COALESCE(source_url, ?)
+           WHERE id = ?""", (source, source_url, pid))
+
+
+def lead_id(*, doi=None, openalex_id=None, title="", year=None):
+    """Stable paper id for leads that have no OpenAlex Work ID.
+
+    Prefers the DOI (``DOI:10.1021/...``) and falls back to a short content
+    hash so the same title+year never creates two rows.
+    """
+    pid = normalize_id(openalex_id)
+    if pid:
+        return pid
+    doi = normalize_doi(doi)
+    if doi:
+        return "DOI:" + doi
+    digest = hashlib.sha1(
+        f"{(title or '').strip().lower()}|{year or ''}".encode("utf-8")
+    ).hexdigest()
+    return "LEAD-" + digest[:12]
+
+
+def upsert_lead(conn, lead, *, source="dsh_web", source_url=None):
+    """Insert or de-duplicate a paper discovered through DSH native search.
+
+    ``upsert_paper`` requires an OpenAlex Work ID; DSH web leads often only
+    carry a DOI (or just title+year). Identity order: OpenAlex ID -> DOI ->
+    stable synthetic id. Returns ``(paper_id, action)`` with action in
+    ``inserted`` / ``exists`` / ``merged_doi`` / ``invalid``.
+    """
+    title = (lead.get("title") or "").strip()
+    if not title:
+        return None, "invalid"
+    doi = normalize_doi(lead.get("doi"))
+    source_url = source_url or lead.get("source_url") or lead.get("url")
+    pid = normalize_id(lead.get("openalex_id") or lead.get("id"))
+
+    if pid:
+        action = upsert_paper(conn, {
+            "id": pid, "doi": doi, "title": title,
+            "abstract": lead.get("abstract"), "year": lead.get("year"),
+            "cited_by_count": lead.get("cited_by_count"),
+            "is_review": lead.get("is_review"),
+        }, depth=lead.get("depth"))
+        if action != "invalid":
+            _fill_provenance(conn, pid, source, source_url)
+            return pid, action
+        pid = None
+
+    if doi:
+        dup = get_by_doi(conn, doi)
+        if dup is not None:
+            _coalesce_update(conn, dup["id"], {
+                "doi": doi, "abstract": lead.get("abstract"), "title": title,
+                "year": lead.get("year"),
+                "cited_by_count": lead.get("cited_by_count")})
+            _fill_provenance(conn, dup["id"], source, source_url)
+            return dup["id"], "merged_doi"
+
+    pid = lead_id(doi=doi, title=title, year=lead.get("year"))
+    row = get_paper(conn, pid)
+    if row is not None:
+        _coalesce_update(conn, pid, {
+            "doi": doi, "abstract": lead.get("abstract"), "title": title,
+            "year": lead.get("year"),
+            "cited_by_count": lead.get("cited_by_count")})
+        _fill_provenance(conn, pid, source, source_url)
+        return pid, "exists"
+
+    try:
+        conn.execute(
+            """INSERT INTO papers
+                   (id, doi, title, abstract, year, cited_by_count, status,
+                    is_review, depth, expanded, source, source_url, acq_status)
+               VALUES (?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, 0, ?, ?, 'PENDING')""",
+            (pid, doi, title, lead.get("abstract") or None, lead.get("year"),
+             lead.get("cited_by_count"), 1 if lead.get("is_review") else 0,
+             int(lead.get("depth") or 0), source, source_url))
+    except sqlite3.IntegrityError:  # racing duplicate DOI — treat as merge
+        row = get_by_doi(conn, doi) if doi else None
+        if row is not None:
+            return row["id"], "merged_doi"
+        return pid, "exists"
+    return pid, "inserted"
+
+
 def get_paper(conn, pid):
     pid = normalize_id(pid) or pid
     return conn.execute("SELECT * FROM papers WHERE id = ?", (pid,)).fetchone()
-
 
 def get_by_doi(conn, doi):
     doi = normalize_doi(doi)
@@ -402,6 +527,59 @@ def set_archive(conn, pid, *, archive_path=None, full_text=None,
                digest_path = COALESCE(?, digest_path)
            WHERE id = ?""",
         (archive_path, full_text, digest_path, pid))
+
+
+def set_acquisition(conn, pid, status, detail=None):
+    """Record full-text acquisition state (label/evidence are untouched).
+
+    Decoupled on purpose: a high-value paper whose PDF cannot be obtained
+    stays DIRECT/REVIEW and keeps working for citation chasing.
+    """
+    if status not in ACQ_STATUSES:
+        raise ValueError(
+            f"unknown acquisition status: {status}; allowed {ACQ_STATUSES}")
+    pid = normalize_id(pid) or pid
+    row = get_paper(conn, pid)
+    if row is None:
+        raise KeyError(f"unknown paper id: {pid}")
+    previous = {"acq_status": row["acq_status"],
+                "acq_detail": row["acq_detail"]}
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    conn.execute(
+        """UPDATE papers SET acq_status = ?, acq_detail = ?, acq_at = ?
+           WHERE id = ?""", (status, detail, now, pid))
+    return previous
+
+
+def iter_acq_queue(conn, labels=("DIRECT", "REVIEW"), *, limit=None,
+                   include_failed=False):
+    """Papers whose full text is still wanted (screening state untouched)."""
+    labels = tuple(labels)
+    marks = ",".join("?" * len(labels))
+    status_sql = ("acq_status = 'FAILED'" if include_failed
+                  else "(acq_status IS NULL OR acq_status = 'PENDING')")
+    sql = (f"SELECT * FROM papers WHERE label IN ({marks}) AND doi IS NOT NULL "
+           f"AND COALESCE(full_text, 0) = 0 AND {status_sql} "
+           "ORDER BY priority DESC, score DESC")
+    args = list(labels)
+    if limit:
+        sql += " LIMIT ?"
+        args.append(int(limit))
+    return conn.execute(sql, args).fetchall()
+
+
+def count_acq(conn):
+    rows = conn.execute(
+        "SELECT CASE WHEN COALESCE(full_text, 0) = 1 THEN 'ACQUIRED' "
+        "ELSE COALESCE(acq_status, 'NEVER_REQUESTED') END AS s, "
+        "COUNT(*) AS n FROM papers GROUP BY s").fetchall()
+    counts = {status: 0 for status in ACQ_STATUSES}
+    counts["NEVER_REQUESTED"] = 0
+    for row in rows:
+        counts[row["s"]] = row["n"]
+    counts["TOTAL"] = conn.execute("SELECT COUNT(*) FROM papers").fetchone()[0]
+    return counts
 
 
 def count_by_label(conn):

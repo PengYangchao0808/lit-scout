@@ -7,6 +7,17 @@
 > 证据文件：真实 PDF 取自 `../phobol/papers/`（11 个文件中的 5 个 PDF），渲染/裁剪产物在
 > `../_scratch/alcaide_p1.png`、`../_scratch/alcaide_crop.png`、`../_scratch/alcaide_crop.jpg`。
 
+> **V0.3 更新（2026-12-08 实测）**
+> 1. `web_search` 从“补充通道”**升级为 P0 主检索手段**：本机返回 10 条来源、可连续多轮调用；
+>    限制是单次无分页/无年份过滤，靠“搜→读→反思→再搜”的多轮递归覆盖，而不是靠批量分页。
+> 2. **headless 无 `web_search`**：`dsh --profile headless` 实际会话只挂载了 `web_fetch`
+>    （候选工具清单里有 web 插件，但模型侧没有 search 工具）。因此 V0.3 检索循环**必须**在
+>    交互式顶层 Agent 跑；headless 仅可用于不依赖搜索的批处理。
+> 3. 全文获取改走原 lit-organizer 下载 Skill `scripts/download.py`（Sci-Hub 镜像链 + OA/PMC-PoW），
+>    `fetch.py` 的合法 OA 瀑布降级为历史兼容；桥接用 `scripts/fulltext_bridge.py` / `fulltext-fetch`。
+> 4. 2026-12-08 实测：`scripts/download.py` 对 V0.2 失败 DOI 的前 3 篇全部成功
+>    （`sci-hub.ru`，167/106/233 KB），证明“复用已有全文 Skill”可行。
+
 ---
 
 ## 1. 总表
@@ -40,11 +51,13 @@ web_search(queries=["1,3-dipolar cycloaddition Huisgen reaction review 2024 azid
 - 结果是**检索片段**，不是全文；同一来源可能出现多个镜像条目（Wiley / scilit 重复）。
 - 可控参数只有 `queries`（1–10 个），无分页/站点过滤/年份过滤参数（本会话工具签名如此）。
 
-**对 LitScout 的用途**
+**对 LitScout 的用途（V0.3 起）**
 
-- Phase 1 的"发现"主通道仍是 OpenAlex（A2b 已验证可直接抓 API JSON）；`web_search` 用于
-  ① OpenAlex 缺失/查重失败时的补充发现；② 综述标题、DOI、出版商页面的交叉核对；
-  ③ 人工审计时的外部证据。**不用于批量候选生成**（无分页、无引用图、无法保证覆盖）。
+- **P0 主检索通道**：每轮用 2–5 条 query 发现综述/课题组/期刊页，再用 `web_fetch` 真读页面，
+  从读到的内容里提炼下一轮线索；V0.3 的召回不依赖 OpenAlex 分页，而依赖多轮反思式检索。
+- 交叉核对 DOI/标题、补摘要、找合法 OA 副本。
+- 局限照旧：单次最多 10 条、无分页/站点/年份过滤；**不要用一次 web_search 的结果充当全部候选**，
+  也不要声称覆盖/召回率。
 
 ---
 

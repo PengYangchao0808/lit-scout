@@ -46,8 +46,8 @@
       "properties": {
         "paper_id": {
           "type": ["string", "null"],
-          "pattern": "^W[0-9]+$",
-          "description": "OpenAlex Work ID. save_digest() injects it from the CLI argument when absent."
+          "pattern": "^(?:W[0-9]+|DOI:.+|LEAD-[0-9a-f]+)$",
+          "description": "OpenAlex Work ID or V0.3 web-lead id. save_digest() injects it from the CLI argument when absent."
         },
         "title": {
           "type": "string",
@@ -328,8 +328,8 @@
           },
           "source_paper_id": {
             "type": "string",
-            "pattern": "^W[0-9]+$",
-            "description": "OpenAlex Work ID of the paper this lead was read from; mandatory provenance."
+            "pattern": "^(?:W[0-9]+|DOI:.+|LEAD-[0-9a-f]+)$",
+            "description": "Work id (W..., DOI:..., LEAD-...) of the paper this lead was read from; mandatory provenance."
           },
           "kind": {
             "enum": ["citation", "author", "method", "reaction", "dataset", "other", null]

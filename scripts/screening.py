@@ -603,7 +603,7 @@ def validate_screening(payload, conn, *, archive_root=None,
 
     for index, judgment in enumerate(judgments):
         path = f"judgments[{index}]"
-        paper_id = db.normalize_id(judgment.get("paper_id"))
+        paper_id = db.resolve_paper_id(judgment.get("paper_id"))
         row = db.get_paper(conn, paper_id) if paper_id else None
         if row is None:
             errors.append(_error(
@@ -713,7 +713,7 @@ def apply_screening(conn, payload, *, workspace, archive_root=None,
     applied = 0
     skipped = 0
     for judgment in payload["judgments"]:
-        paper_id = db.normalize_id(judgment["paper_id"])
+        paper_id = db.resolve_paper_id(judgment["paper_id"])
         row = db.get_paper(conn, paper_id)
         if row is None or row["label"] is not None:
             # Defensive race check: label appeared after validation.
@@ -839,7 +839,7 @@ def _judgments_from_reply(text, items):
     for raw in payload:
         if not isinstance(raw, dict):
             continue
-        paper_id = db.normalize_id(raw.get("paper_id"))
+        paper_id = db.resolve_paper_id(raw.get("paper_id"))
         if not paper_id or paper_id not in by_id or paper_id in judgments:
             continue
         item = by_id[paper_id]

@@ -156,12 +156,14 @@ def ingest_pdf(conn, workspace, paper_id, pdf_path, *, si_paths=(), meta_path=No
 
     rel_archive = _rel(archive_dir, workspace)
     db.set_archive(conn, paper_id, archive_path=rel_archive, full_text=1)
+    db.set_acquisition(conn, paper_id, "ACQUIRED", detail=source)
     _append_event(workspace, {
         "type": "fetch_result", "status": "imported", "paper_id": paper_id,
         "doi": row["doi"], "archive_path": rel_archive, "source": source,
         "verified": identity["verified"], "verified_by": identity["verified_by"],
         "si_status": si_status, "si_files": len(si_saved),
-        "bytes": len(data), "pages": len(pages)})
+        "bytes": len(data), "pages": len(pages),
+        "acq_status": "ACQUIRED"})
     return {
         "paper_id": paper_id,
         "archive_path": rel_archive,
@@ -171,6 +173,7 @@ def ingest_pdf(conn, workspace, paper_id, pdf_path, *, si_paths=(), meta_path=No
         "text_chars": len("\n".join(pages)),
         "si_status": si_status,
         "si_files": len(si_saved),
+        "acq_status": "ACQUIRED",
     }
 
 

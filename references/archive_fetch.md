@@ -1,3 +1,23 @@
+# LitScout · 文献获取与一文一档归档
+
+> **V0.3 路由（2026-12-08 起，优先）**：全文获取不再自研，直接复用原 lit-organizer 下载
+> Skill `scripts/download.py`（Sci-Hub 镜像链 + Semantic Scholar/OA/PMC-PoW 回退）；
+> `fetch.py` 的合法 OA 瀑布只保留为历史兼容（Phobol 实测 1/41，不再作为主路径）。
+> 标准命令：
+>
+> ```bash
+> python scripts/litscout.py --workspace <ws> acq-queue --labels DIRECT,REVIEW --limit 40
+> python scripts/download.py --file <ws>/exports/fulltext_queue.txt --out <ws>/downloads
+> python scripts/litscout.py --workspace <ws> acq-bridge \
+>   --downloads <ws>/downloads --queue <ws>/exports/fulltext_queue.jsonl
+> # 或一步：python scripts/litscout.py --workspace <ws> fulltext-fetch --limit 40
+> ```
+>
+> 采集状态与筛选状态解耦：`papers.acq_status`（PENDING/ACQUIRED/FAILED）与
+> `label`/`evidence_level` 互不影响；下载失败的论文留在库里继续追引文。全文 Skill 的调用
+> 与桥接结果写入 `events.jsonl`（`fulltext_skill_call` / `acq_bridge` / `acq_result`）。
+> 以下 V0.2 `fetch.py` 细节保留作历史参考。
+
 # LitScout V0.2 · Phase 1.5：文献获取与一文一档归档（`scripts/fetch.py`）
 
 > 模块版本：`V0.2/1.5`（2026-12-08）
