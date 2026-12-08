@@ -1,0 +1,79 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/PengYangchao0808/lit-scout/schemas/screening.schema.json",
+  "title": "LitScout V0.2 screening batch",
+  "description": "DSH semantic screening output. One judgment per candidate paper. Five labels DIRECT/REVIEW/SUPPORTING/EXCLUDE/UNCERTAIN with independent evidence level E0..E4. Quotes must be verbatim substrings of the inspected text (title/abstract for E1, full text for E2/E3).",
+  "type": "object",
+  "required": ["schema", "batch_id", "judgments"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "litscout/screening/1"
+    },
+    "batch_id": {
+      "type": "string",
+      "pattern": "^B[0-9A-Za-z._-]+$",
+      "description": "Batch id emitted by `litscout next-batch`."
+    },
+    "screened_by": {
+      "type": "string",
+      "default": "dsh",
+      "description": "Agent/model that produced the judgments."
+    },
+    "generated_at": {
+      "type": "string",
+      "description": "ISO-8601 UTC timestamp."
+    },
+    "judgments": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/definitions/judgment"
+      }
+    }
+  },
+  "definitions": {
+    "judgment": {
+      "type": "object",
+      "required": ["paper_id", "label", "evidence_level", "reason"],
+      "additionalProperties": false,
+      "properties": {
+        "paper_id": {
+          "type": "string",
+          "pattern": "^W[0-9]+$"
+        },
+        "label": {
+          "enum": ["DIRECT", "REVIEW", "SUPPORTING", "EXCLUDE", "UNCERTAIN"],
+          "description": "DIRECT=primary report of the topic reaction; REVIEW=review/perspective; SUPPORTING=useful context/method/building block; EXCLUDE=not relevant; UNCERTAIN=insufficient information."
+        },
+        "evidence_level": {
+          "enum": ["E0", "E1", "E2", "E3", "E4"],
+          "description": "E0=metadata only; E1=title+abstract; E2=full text machine-read; E3=full text + SI/graphics checked; E4=human-verified."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300
+        },
+        "quote": {
+          "type": ["string", "null"],
+          "maxLength": 600,
+          "description": "Verbatim supporting substring. Required for DIRECT/REVIEW at E1-E3; must be locatable in the screened text."
+        },
+        "confidence": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "source": {
+          "enum": ["title", "abstract", "fulltext", "manual", null],
+          "description": "Text scope the judgment was based on."
+        },
+        "notes": {
+          "type": ["string", "null"],
+          "maxLength": 400
+        }
+      }
+    }
+  }
+}

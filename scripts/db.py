@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
-"""LitScout V0.1 · SQLite layer — exactly two tables: papers, edges.
+"""LitScout V0.2 · SQLite layer — exactly two tables: papers, edges.
 
-Design rules (frozen for V0.1):
+Design rules (frozen for V0.1/V0.2):
   * One SQLite file per workspace: ``lit_graph.sqlite``.
   * ``papers`` is keyed by the OpenAlex Work ID (``W123``); ``doi`` is a
     normalized unique secondary key so the same paper is never stored twice.
   * ``edges`` stores directed citation edges ``src -> dst`` meaning
     "src cites dst" (i.e. dst is in src's reference list).
-  * Status vocabulary: PENDING / DEFERRED / CONFIRMED / REJECTED.
-    DEFERRED is never deleted — it keeps a review opportunity.
+  * Legacy status vocabulary (V0.1): PENDING / DEFERRED / CONFIRMED / REJECTED.
+  * V0.2 screening vocabulary lives in ``label`` / ``evidence_level`` columns:
+    DIRECT / REVIEW / SUPPORTING / EXCLUDE / UNCERTAIN and E0..E4.
+    Old CONFIRMED rows keep ``label = NULL`` until DSH re-screens them — no
+    automatic CONFIRMED→DIRECT migration is allowed.
+  * All label/evidence changes and full-text upgrades are appended to
+    ``events.jsonl`` by the CLI layer (this module only stores the current row).
   * No other tables. Run bookkeeping lives in run.json / events.jsonl.
 
 The module is intentionally dependency-free (stdlib sqlite3 only) so that
-handoff.py and tests can use it without PyAlex / sklearn installed.
+fetch/read/digest modules and tests can use it without PyAlex / sklearn.
 """
 
 from __future__ import annotations
@@ -24,6 +29,27 @@ from pathlib import Path
 DB_NAME = "lit_graph.sqlite"
 
 STATUSES = ("PENDING", "DEFERRED", "CONFIRMED", "REJECTED")
+
+# V0.2 screening contract (see schemas/screening.schema.json)
+LABELS = ("DIRECT", "REVIEW", "SUPPORTING", "EXCLUDE", "UNCERTAIN")
+EVIDENCE_LEVELS = ("E0", "E1", "E2", "E3", "E4")
+EVIDENCE_RANK = {level: rank for rank, level in enumerate(EVIDENCE_LEVELS)}
+
+# Columns added in V0.2. Keep in sync with ``_migrate`` below.
+V02_COLUMNS = (
+    ("label", "TEXT"),
+    ("evidence_level", "TEXT"),
+    ("evidence_quote", "TEXT"),
+    ("screened_at", "TEXT"),
+    ("screened_by", "TEXT"),
+    ("full_text", "INTEGER DEFAULT 0"),
+    ("archive_path", "TEXT"),
+    ("digest_path", "TEXT"),
+    ("priority", "REAL"),
+    ("co_citation", "INTEGER DEFAULT 0"),
+    ("title_only", "INTEGER DEFAULT 0"),
+    ("flags", "TEXT"),
+)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS papers (
@@ -38,7 +64,19 @@ CREATE TABLE IF NOT EXISTS papers (
     is_review INTEGER DEFAULT 0,
     depth INTEGER DEFAULT 0,
     expanded INTEGER DEFAULT 0,
-    reason TEXT
+    reason TEXT,
+    label TEXT,
+    evidence_level TEXT,
+    evidence_quote TEXT,
+    screened_at TEXT,
+    screened_by TEXT,
+    full_text INTEGER DEFAULT 0,
+    archive_path TEXT,
+    digest_path TEXT,
+    priority REAL,
+    co_citation INTEGER DEFAULT 0,
+    title_only INTEGER DEFAULT 0,
+    flags TEXT
 );
 
 CREATE TABLE IF NOT EXISTS edges (
@@ -48,8 +86,22 @@ CREATE TABLE IF NOT EXISTS edges (
 );
 
 CREATE INDEX IF NOT EXISTS idx_papers_status ON papers(status);
+CREATE INDEX IF NOT EXISTS idx_papers_label ON papers(label);
 CREATE INDEX IF NOT EXISTS idx_edges_dst ON edges(dst);
 """
+
+
+def _migrate(conn):
+    """Idempotent V0.1 → V0.2 column migration (no new tables)."""
+    tables = {row[0] for row in conn.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table'")}
+    if "papers" not in tables:
+        return
+    existing = {row[1] for row in conn.execute("PRAGMA table_info(papers)")}
+    for column, ddl in V02_COLUMNS:
+        if column not in existing:
+            conn.execute(f"ALTER TABLE papers ADD COLUMN {column} {ddl}")
+    conn.commit()
 
 _DOI_RE = re.compile(r"^10\.\d{4,9}/\S+$")
 _ID_RE = re.compile(r"^(?:https?://(?:www\.)?openalex\.org/)?([Ww]\d+)$")
@@ -100,6 +152,7 @@ def connect(path, *, create=True):
     conn = sqlite3.connect(str(path))
     conn.row_factory = sqlite3.Row
     if create:
+        _migrate(conn)          # add V0.2 columns before the index DDL runs
         conn.executescript(SCHEMA)
         conn.commit()
     return conn
@@ -260,6 +313,130 @@ def confirmed(conn, *, with_doi_only=False):
         sql += " AND doi IS NOT NULL"
     sql += " ORDER BY score DESC"
     return conn.execute(sql).fetchall()
+
+
+# --------------------------------------------------------------------------
+# V0.2 screening / evidence / archive state
+# --------------------------------------------------------------------------
+
+LEGACY_STATUS_FOR_LABEL = {
+    "DIRECT": "CONFIRMED",
+    "REVIEW": "CONFIRMED",
+    "SUPPORTING": "REJECTED",
+    "EXCLUDE": "REJECTED",
+    "UNCERTAIN": "DEFERRED",
+}
+
+
+def validate_label(label, evidence_level=None):
+    if label not in LABELS:
+        raise ValueError(f"invalid label {label!r}; allowed {LABELS}")
+    if evidence_level is not None and evidence_level not in EVIDENCE_LEVELS:
+        raise ValueError(
+            f"invalid evidence_level {evidence_level!r}; allowed {EVIDENCE_LEVELS}")
+    return True
+
+
+def screening_state(conn, pid):
+    row = get_paper(conn, pid)
+    if not row:
+        return None
+    return {
+        "id": row["id"],
+        "label": row["label"],
+        "evidence_level": row["evidence_level"],
+        "evidence_quote": row["evidence_quote"],
+        "screened_at": row["screened_at"],
+        "screened_by": row["screened_by"],
+        "status": row["status"],
+    }
+
+
+def set_screening(conn, pid, *, label, evidence_level, reason=None, quote=None,
+                  screened_by="dsh", sync_legacy_status=True):
+    """Write a V0.2 judgement; returns previous state for audit/events.
+
+    Old CONFIRMED rows are untouched unless the caller explicitly re-screens
+    them (no automatic migration).
+    """
+    validate_label(label, evidence_level)
+    pid = normalize_id(pid) or pid
+    row = get_paper(conn, pid)
+    if row is None:
+        raise KeyError(f"unknown paper id: {pid}")
+    previous = {"label": row["label"],
+                "evidence_level": row["evidence_level"],
+                "status": row["status"]}
+    status = LEGACY_STATUS_FOR_LABEL[label] if sync_legacy_status else None
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    conn.execute(
+        """UPDATE papers SET label = ?, evidence_level = ?, evidence_quote = ?,
+               screened_at = ?, screened_by = ?, reason = COALESCE(?, reason),
+               status = COALESCE(?, status)
+           WHERE id = ?""",
+        (label, evidence_level, quote, now, screened_by, reason, status, pid))
+    return previous
+
+
+def set_priority(conn, pid, *, priority=None, co_citation=None,
+                 title_only=None, flags=None):
+    pid = normalize_id(pid) or pid
+    conn.execute(
+        """UPDATE papers SET
+               priority = COALESCE(?, priority),
+               co_citation = COALESCE(?, co_citation),
+               title_only = COALESCE(?, title_only),
+               flags = COALESCE(?, flags)
+           WHERE id = ?""",
+        (priority, co_citation, title_only, flags, pid))
+
+
+def set_archive(conn, pid, *, archive_path=None, full_text=None,
+                digest_path=None):
+    pid = normalize_id(pid) or pid
+    conn.execute(
+        """UPDATE papers SET
+               archive_path = COALESCE(?, archive_path),
+               full_text = COALESCE(?, full_text),
+               digest_path = COALESCE(?, digest_path)
+           WHERE id = ?""",
+        (archive_path, full_text, digest_path, pid))
+
+
+def count_by_label(conn):
+    rows = conn.execute(
+        "SELECT label, COUNT(*) AS n FROM papers GROUP BY label").fetchall()
+    counts = {label: 0 for label in LABELS}
+    counts["UNLABELED"] = 0
+    for row in rows:
+        counts[row["label"] or "UNLABELED"] = row["n"]
+    counts["TOTAL"] = conn.execute("SELECT COUNT(*) FROM papers").fetchone()[0]
+    return counts
+
+
+def iter_unlabeled(conn, limit=None, order="priority DESC, score DESC"):
+    sql = ("SELECT * FROM papers WHERE label IS NULL "
+           f"ORDER BY {order}")
+    if limit:
+        sql += f" LIMIT {int(limit)}"
+    return conn.execute(sql).fetchall()
+
+
+def iter_labeled(conn, labels=None, *, order="priority DESC, score DESC",
+                 limit=None):
+    labels = tuple(labels or LABELS)
+    marks = ",".join("?" * len(labels))
+    sql = (f"SELECT * FROM papers WHERE label IN ({marks}) "
+           f"ORDER BY {order}")
+    args = list(labels)
+    if limit:
+        sql += f" LIMIT {int(limit)}"
+    return conn.execute(sql, args).fetchall()
+
+
+def evidence_rank(level):
+    return EVIDENCE_RANK.get(level, -1)
 
 
 # --------------------------------------------------------------------------

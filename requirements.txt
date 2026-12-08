@@ -8,3 +8,4 @@ PyPDF2>=3.0
 
 # Development / test only:
 #   pip install pytest
+jsonschema>=4.0

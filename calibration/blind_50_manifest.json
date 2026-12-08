@@ -1,0 +1,149 @@
+{
+  "schema": "litscout-calibration-sample/1",
+  "generator": "calibration/sample_blind_50.py",
+  "seed": 20261208,
+  "sampling_order": [
+    "rng = random.Random(20261208)",
+    "CONFIRMED: rng.sample(sorted(confirmed_ids), 20)",
+    "DEFERRED: rng.sample(sorted(deferred_ids), 20)",
+    "RANDOM: rng.shuffle(sorted(all_ids)) 后取前 10 个未重复 id",
+    "worksheet 行序: random.Random(20261209) 洗牌"
+  ],
+  "source_db": {
+    "path": "E:\\Calculations\\AI4S_ML_Studys\\Phobol\\_scratch\\lit_graph.sqlite",
+    "sha256": "d4a3556ec5ea6f95e9c1cdb2eb9b18fdb2dbb89ab0f7cfb3125e3e2e3cc6e02d",
+    "note": "源库只读；抽样在 _scratch 副本上执行"
+  },
+  "pool_sizes": {
+    "all": 10033,
+    "CONFIRMED": 585,
+    "DEFERRED": 9445
+  },
+  "sample_sizes": {
+    "CONFIRMED": 20,
+    "DEFERRED": 20,
+    "RANDOM": 10,
+    "total": 50
+  },
+  "stratum_legacy_composition": {
+    "CONFIRMED": {
+      "CONFIRMED": 20
+    },
+    "DEFERRED": {
+      "DEFERRED": 20
+    },
+    "RANDOM": {
+      "CONFIRMED": 1,
+      "DEFERRED": 9
+    }
+  },
+  "rubric_dev_10": {
+    "ids": [
+      "W2952608173",
+      "W2034975291",
+      "W1972012127",
+      "W3016541156",
+      "W2011132477",
+      "W2108691288",
+      "W1995472315",
+      "W1986243816",
+      "W2339100111",
+      "W3004757854"
+    ],
+    "rule": "各层按抽样顺序取前 4/4/2 篇 → 用于 references/screening_rubric.md 校准示例"
+  },
+  "eval_40": {
+    "ids": [
+      "W2461831603",
+      "W2128633655",
+      "W2010835203",
+      "W2950216550",
+      "W2061879986",
+      "W2952911949",
+      "W2973032826",
+      "W2075967207",
+      "W767595230",
+      "W2949983193",
+      "W2578945470",
+      "W2482884266",
+      "W1986155834",
+      "W1983078551",
+      "W2050893888",
+      "W2951329774",
+      "W2795695484",
+      "W2095252345",
+      "W2022671939",
+      "W1980636327",
+      "W2030119388",
+      "W1969770914",
+      "W2029102058",
+      "W2117084308",
+      "W2049127202",
+      "W2021710491",
+      "W2035701354",
+      "W1993313497",
+      "W2028680699",
+      "W1970505588",
+      "W2321017814",
+      "W2066987000",
+      "W2049552501",
+      "W2038547276",
+      "W2032115607",
+      "W2077263001",
+      "W1998418464",
+      "W1583131458",
+      "W2041565688",
+      "W2006166934"
+    ],
+    "rule": "标注完成后冻结为 calibration/blind_40_frozen.jsonl；在此之前不生成该文件"
+  },
+  "outputs": {
+    "blind_50.jsonl": {
+      "rows": 50,
+      "sha256": "5913a3e34165964b7c1ae0054885cda94c3bfd84a87026702182f8066144bc55",
+      "note": "抽样台账，含 legacy 标签，禁止给标注人看"
+    },
+    "blind_50_worksheet.csv": {
+      "rows": 50,
+      "sha256": "88a15f70cf54047c4ccb9003db26ce57904bad35628aac701057c01db1b230f1",
+      "columns": [
+        "paper_id",
+        "doi",
+        "title",
+        "label",
+        "evidence_level",
+        "quote",
+        "notes"
+      ]
+    },
+    "blind_50_annotation_packet.md": {
+      "sha256": "b7d5a5bb83438866c169176df23d161141bc9e92bd254e93c6303ca2cdaa524f",
+      "note": "只含题录+摘要，无任何旧标签/分层字段"
+    }
+  },
+  "leakage_self_check": {
+    "jsonl_fields_whitelist": [
+      "paper_id",
+      "doi",
+      "title",
+      "abstract",
+      "year",
+      "legacy_status",
+      "legacy_score",
+      "depth",
+      "is_review",
+      "sample_stratum"
+    ],
+    "worksheet_columns": [
+      "paper_id",
+      "doi",
+      "title",
+      "label",
+      "evidence_level",
+      "quote",
+      "notes"
+    ],
+    "worksheet_has_no_legacy_fields": true,
+    "packet_has_no_legacy_fields": true
+  }
+}

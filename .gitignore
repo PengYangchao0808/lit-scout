@@ -10,3 +10,11 @@ __pycache__/
 run.json
 events.jsonl
 topic.json
+
+# LitScout workspace artifacts (if --workspace points at this repo)
+archive/
+batches/
+reads/
+exports/
+fetch_report.json
+handoff_report.json
